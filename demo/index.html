@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🦅 Peerodactyl demo</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>🦅 Peerodactyl <small>demo</small></h1>
+
+      <section id="lobby" class="card">
+        <label class="field">
+          Trasporto
+          <select id="transport">
+            <option value="bc">Due schede, senza rete (BroadcastChannel)</option>
+            <option value="trystero">P2P vero via Internet (Trystero / Nostr)</option>
+          </select>
+        </label>
+
+        <details id="turn-box">
+          <summary>🛰️ TURN (opzionale, per reti difficili)</summary>
+          <label class="field">
+            URL del Worker TURN (consigliato)
+            <input id="turn-url" placeholder="https://peerodactyl-turn.….workers.dev" />
+          </label>
+          <label class="field">
+            …oppure server TURN a mano (JSON, salvato solo su questo dispositivo)
+            <textarea id="turn-json" rows="4" spellcheck="false"
+              placeholder='[{"urls":"turn:esempio.org:443?transport=tcp","username":"…","credential":"…"}]'></textarea>
+          </label>
+          <label><input type="checkbox" id="force-relay" /> Forza il relay (serve per verificare che il TURN funzioni)</label>
+        </details>
+
+        <div class="row">
+          <button id="host-btn" class="primary">👑 Crea stanza (host)</button>
+          <span class="or">oppure</span>
+          <input id="code" placeholder="CODICE" maxlength="8" autocomplete="off" />
+          <button id="join-btn">🐣 Entra</button>
+        </div>
+        <button id="resume-btn" hidden>↩️ Rientra nella stanza</button>
+        <p id="lobby-msg" class="msg"></p>
+        <p class="hint">
+          Prova con <b>due schede</b>: crea la stanza in una, copia il codice e entra
+          dall'altra. Clicca una casella per muovere la tua pedina.
+        </p>
+      </section>
+
+      <section id="game" class="card" hidden>
+        <div class="bar">
+          <span id="role" class="badge"></span>
+          <span>Stanza <code id="room-code"></code></span>
+          <button id="copy" class="small">Copia</button>
+          <button id="leave" class="small danger">Esci</button>
+        </div>
+        <div id="board" class="board"></div>
+        <p id="status" class="msg"></p>
+        <ul id="players" class="players"></ul>
+        <details>
+          <summary>Cosa succede (log)</summary>
+          <ol id="log" class="log"></ol>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
