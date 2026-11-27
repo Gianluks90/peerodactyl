@@ -1,3 +1,6 @@
+import '@fontsource-variable/bricolage-grotesque'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
 import {
   broadcastChannelTransport,
   PeerodactylClient,
@@ -25,7 +28,7 @@ const COLS = 12
 const ROWS = 8
 const MAX_STEP = 3 // the host enforces this: guests cannot cheat
 const NAMES = ['Rex', 'Bronto', 'Raptor', 'Trike', 'Stego', 'Ptero', 'Anky', 'Dilo']
-const COLORS = ['#4ade80', '#38bdf8', '#f472b6', '#fbbf24', '#a78bfa', '#fb7185', '#34d399', '#f97316']
+const COLORS = ['#7dd3a8', '#7cc4ff', '#f5a3c7', '#f0b866', '#b9a5ff', '#ff9a9a', '#6fe0d0', '#ffb27a']
 
 let myId = ''
 let hostId = ''
@@ -80,11 +83,11 @@ function spawn(id: string): Token {
 /** Host-only: the single place where moves are validated. Returns an error text or null. */
 function validateMove(id: string, to: Pos): string | null {
   const t = state.tokens[id]
-  if (!t) return 'Non sei in partita'
-  if (!inBounds(to)) return 'Fuori dalla mappa'
-  if (!isFree(to)) return 'Casella occupata'
+  if (!t) return 'You are not in this game'
+  if (!inBounds(to)) return 'Outside the board'
+  if (!isFree(to)) return 'That cell is taken'
   const dist = Math.max(Math.abs(to[0] - t.pos[0]), Math.abs(to[1] - t.pos[1]))
-  if (dist > MAX_STEP) return `Troppo lontano (massimo ${MAX_STEP} caselle)`
+  if (dist > MAX_STEP) return `Too far (maximum ${MAX_STEP} cells)`
   return null
 }
 
@@ -98,7 +101,7 @@ function applyEvent(e: GameEvent) {
     const t = state.tokens[e.presence.id]
     if (t) t.away = e.presence.away
   }
-  else if ('denied' in e) setStatus('🚫 ' + e.denied, true)
+  else if ('denied' in e) setStatus(e.denied, true)
 }
 
 /* ----------------------------- rendering --------------------------- */
@@ -116,7 +119,7 @@ function render() {
         const el = document.createElement('div')
         el.className = 'token' + (tok.id === myId ? ' me' : '') + (tok.away ? ' away' : '')
         el.style.setProperty('--c', tok.color)
-        el.textContent = '🦖'
+        el.textContent = tok.name.slice(0, 1)
         el.title = tok.name
         cell.append(el)
       }
@@ -128,10 +131,55 @@ function render() {
   for (const t of Object.values(state.tokens)) {
     const li = document.createElement('li')
     li.style.setProperty('--c', t.color)
-    const tags = [t.id === myId ? 'tu' : '', t.id === hostId ? 'host' : '', t.away ? 'offline' : ''].filter(Boolean)
-    li.textContent = `🦖 ${t.name}${tags.length ? ` (${tags.join(', ')})` : ''}`
+    li.classList.toggle('away', !!t.away)
+    const dot = document.createElement('span')
+    dot.className = 'dot'
+    dot.textContent = t.name.slice(0, 1)
+    const name = document.createElement('span')
+    name.className = 'name'
+    name.textContent = t.name + (t.id === myId ? ' (you)' : '')
+    li.append(dot, name)
+    const tag = document.createElement('span')
+    tag.className = 'tag' + (t.id === hostId ? ' host' : '')
+    tag.textContent = t.away ? 'offline' : t.id === hostId ? 'host' : ''
+    li.append(tag)
     players.append(li)
   }
+  renderTopology()
+  renderConn()
+}
+
+/** Hub-and-spoke diagram: the host in the middle, every guest connected to it. */
+function renderTopology() {
+  const toks = Object.values(state.tokens)
+  const host = toks.find((t) => t.id === hostId)
+  const guests = toks.filter((t) => t.id !== hostId)
+  const W = 260
+  const H = 150
+  const cx = W / 2
+  const cy = H / 2
+  const R = 52
+  const parts: string[] = []
+  guests.forEach((g, i) => {
+    const a = (Math.PI * 2 * i) / Math.max(guests.length, 1) - Math.PI / 2
+    const x = cx + Math.cos(a) * R * 1.55
+    const y = cy + Math.sin(a) * R * 0.9
+    parts.push(`<line class="link${g.away ? ' away' : ''}" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`)
+    parts.push(`<circle class="nd${g.away ? ' away' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="${g.color}"/>`)
+    parts.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${g.name.slice(0, 1)}</text>`)
+  })
+  if (host) {
+    parts.push(`<circle class="nd nd-host" cx="${cx}" cy="${cy}" r="18" fill="${host.color}"/>`)
+    parts.push(`<text x="${cx}" y="${cy}">${host.name.slice(0, 1)}</text>`)
+  }
+  $('topology').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Connection diagram">${parts.join('')}</svg>`
+}
+
+function renderConn() {
+  const el = $('conn')
+  const retry = client.state.status === 'reconnecting'
+  el.dataset['state'] = retry ? 'retry' : 'live'
+  el.textContent = retry ? 'Reconnecting' : 'Connected'
 }
 
 function showGame(code: string, role: 'host' | 'guest') {
@@ -139,13 +187,13 @@ function showGame(code: string, role: 'host' | 'guest') {
   game.hidden = false
   $('room-code').textContent = code
   const badge = $('role')
-  badge.textContent = role === 'host' ? '👑 Host (il server sei tu)' : '🐣 Ospite'
-  badge.classList.toggle('guest', role === 'guest')
+  badge.textContent = role === 'host' ? 'Host, you are the server' : 'Guest'
+  badge.dataset['role'] = role
   logEl.replaceChildren()
   setStatus(
     role === 'host'
-      ? 'Condividi il codice: gli altri entrano da qui. Clicca una casella per muoverti.'
-      : 'Clicca una casella per chiedere all\'host di muoverti.'
+      ? 'Share the code so others can join. Click a cell to move.'
+      : 'Click a cell to ask the host to move you.'
   )
   render()
 }
@@ -155,7 +203,7 @@ function refreshResume() {
   const saved = client.savedSession
   const btn = $('resume-btn')
   btn.hidden = !saved
-  if (saved) btn.textContent = `↩️ Rientra nella stanza ${saved.code}`
+  if (saved) btn.textContent = `Rejoin room ${saved.code}`
 }
 
 function backToLobby(message = '') {
@@ -181,7 +229,7 @@ function readTurn(): TurnServer[] | undefined {
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed : [parsed]
   } catch {
-    throw new Error('Il JSON del server TURN non è valido.')
+    throw new Error('The TURN servers JSON is not valid.')
   }
 }
 try {
@@ -225,11 +273,11 @@ function explain(err: unknown): string {
   if (err instanceof PeerodactylError) {
     switch (err.code) {
       case 'host-not-found':
-        return 'Nessuna stanza con questo codice. Controlla il codice e il tipo di trasporto (deve essere lo stesso).'
+        return 'No room with this code. Check the code and the connection type (both sides must match).'
       case 'room-full':
-        return 'La stanza è piena.'
+        return 'This room is full.'
       case 'version-mismatch':
-        return 'L\'host usa una versione diversa del protocollo.'
+        return 'The host runs a different protocol version.'
     }
   }
   return err instanceof Error ? err.message : String(err)
@@ -250,7 +298,7 @@ client.on('intent', ({ move }, from) => {
   const why = validateMove(from, move)
   if (why) {
     client.sendTo(from, { denied: why })
-    log(`Mossa rifiutata a ${state.tokens[from]?.name}: ${why}`)
+    log(`Move refused for ${state.tokens[from]?.name}: ${why}`)
     return
   }
   client.broadcast({ moved: { id: from, to: move } })
@@ -270,34 +318,35 @@ client.on('snapshot', (s) => {
 client.on('guestJoin', (id) => {
   const t = spawn(id)
   client.broadcast({ joined: t })
-  log(`${t.name} è entrato`)
+  log(`${t.name} joined`)
 })
 client.on('guestAway', (id) => {
   client.broadcast({ presence: { id, away: true } })
-  log(`${state.tokens[id]?.name ?? id} ha perso la connessione 🌙`)
+  log(`${state.tokens[id]?.name ?? id} lost connection`)
 })
 client.on('guestBack', (id) => {
   client.broadcast({ presence: { id, away: false } })
-  log(`${state.tokens[id]?.name ?? id} è tornato 🔄`)
+  log(`${state.tokens[id]?.name ?? id} is back`)
 })
 client.on('guestLeave', (id) => {
   const name = state.tokens[id]?.name ?? id
   client.broadcast({ left: id })
-  log(`${name} è uscito`)
+  log(`${name} left`)
 })
 
-client.on('reconnecting', () => setStatus('📡 Connessione persa, provo a rientrare…', true))
+client.on('reconnecting', () => { setStatus('Connection lost, trying to get back in…', true); renderConn() })
 client.on('reconnected', (resumed) => {
-  setStatus(resumed ? '✅ Riconnesso!' : '✅ Rientrato (nuovo posto)')
-  log('Riconnesso alla stanza')
+  setStatus(resumed ? 'Reconnected.' : 'Back in the room (new seat).')
+  log('Reconnected to the room')
+  renderConn()
 })
 client.on('ended', (reason) =>
   backToLobby(
     reason === 'lost'
-      ? '📡 Ho perso il collegamento con l\'host.'
+      ? 'The connection to the host was lost.'
       : reason === 'kicked'
-        ? '🥾 L\'host ti ha espulso.'
-        : '🦕 L\'host ha lasciato la stanza.'
+        ? 'The host removed you from the room.'
+        : 'The host closed the room.'
   )
 )
 
@@ -305,22 +354,22 @@ client.on('ended', (reason) =>
 const TRANSPORT_KEY = 'peerodactyl-demo-transport'
 
 async function startHost() {
-  setLobbyMsg('Apro la stanza…')
+  setLobbyMsg('Opening room…')
   try {
     state = { tokens: {} }
     const code = await client.hostRoom()
     myId = hostId = client.state.selfId ?? ''
     state.tokens[myId] = spawn(myId)
     showGame(code, 'host')
-    log(`Stanza ${code} aperta`)
+    log(`Room ${code} opened`)
   } catch (err) {
     setLobbyMsg(explain(err), true)
   }
 }
 
 async function startJoin(code: string, sessionId?: string) {
-  if (!code.trim()) return setLobbyMsg('Scrivi il codice della stanza.', true)
-  setLobbyMsg('Cerco la stanza…')
+  if (!code.trim()) return setLobbyMsg('Enter a room code.', true)
+  setLobbyMsg('Looking for the room…')
   try {
     await client.joinRoom(code, sessionId ? { sessionId } : {})
     try {
@@ -330,7 +379,7 @@ async function startJoin(code: string, sessionId?: string) {
     hostId = client.state.hostId ?? ''
     state = client.state.snapshot ?? { tokens: {} }
     showGame(client.state.code ?? code, 'guest')
-    log(client.state.resumed ? 'Rientrato nel tuo posto' : 'Entrato nella stanza')
+    log(client.state.resumed ? 'Back in your seat' : 'Joined the room')
   } catch (err) {
     setLobbyMsg(explain(err), true)
   }
@@ -352,7 +401,7 @@ $('code').addEventListener('keydown', (ev) => {
 })
 $('copy').addEventListener('click', () => {
   void navigator.clipboard?.writeText($('room-code').textContent ?? '')
-  setStatus('Codice copiato 📋')
+  setStatus('Code copied.')
 })
 $('leave').addEventListener('click', () => {
   client.leave()

@@ -1,68 +1,127 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>🦅 Peerodactyl demo</title>
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Peerodactyl: peer-to-peer game rooms where one player acts as the server. Live demo."
+    />
+    <title>Peerodactyl, live demo</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main>
-      <h1>🦅 Peerodactyl <small>demo</small></h1>
+    <div class="shell">
+      <header class="topbar">
+        <a class="wordmark" href="https://github.com/Gianluks90/peerodactyl" aria-label="peerodactyl">peerodactyl</a>
+        <nav class="links" aria-label="Project links">
+          <a href="https://www.npmjs.com/package/peerodactyl">npm</a>
+          <a href="https://github.com/Gianluks90/peerodactyl">GitHub</a>
+        </nav>
+      </header>
 
-      <section id="lobby" class="card">
-        <label class="field">
-          Trasporto
-          <select id="transport">
-            <option value="bc">Due schede, senza rete (BroadcastChannel)</option>
-            <option value="trystero">P2P vero via Internet (Trystero / Nostr)</option>
-          </select>
-        </label>
+      <main>
+        <section id="lobby" class="lobby">
+          <div class="intro">
+            <h1>Multiplayer rooms where one player is the server.</h1>
+            <p class="lede">
+              Peerodactyl connects browsers directly to each other. The host decides what is
+              allowed, everyone else sends requests. Open this page in two tabs, or on two
+              devices, and try it.
+            </p>
+            <div class="install">
+              <code>npm i peerodactyl</code>
+            </div>
+          </div>
 
-        <details id="turn-box">
-          <summary>🛰️ TURN (opzionale, per reti difficili)</summary>
-          <label class="field">
-            URL del Worker TURN (consigliato)
-            <input id="turn-url" placeholder="https://peerodactyl-turn.….workers.dev" />
-          </label>
-          <label class="field">
-            …oppure server TURN a mano (JSON, salvato solo su questo dispositivo)
-            <textarea id="turn-json" rows="4" spellcheck="false"
-              placeholder='[{"urls":"turn:esempio.org:443?transport=tcp","username":"…","credential":"…"}]'></textarea>
-          </label>
-          <label><input type="checkbox" id="force-relay" /> Forza il relay (serve per verificare che il TURN funzioni)</label>
-        </details>
+          <div class="panel try">
+            <h2>Start a room</h2>
 
-        <div class="row">
-          <button id="host-btn" class="primary">👑 Crea stanza (host)</button>
-          <span class="or">oppure</span>
-          <input id="code" placeholder="CODICE" maxlength="8" autocomplete="off" />
-          <button id="join-btn">🐣 Entra</button>
-        </div>
-        <button id="resume-btn" hidden>↩️ Rientra nella stanza</button>
-        <p id="lobby-msg" class="msg"></p>
-        <p class="hint">
-          Prova con <b>due schede</b>: crea la stanza in una, copia il codice e entra
-          dall'altra. Clicca una casella per muovere la tua pedina.
-        </p>
-      </section>
+            <label class="field">
+              <span class="label">Connection</span>
+              <select id="transport">
+                <option value="bc">Same browser, two tabs (no network)</option>
+                <option value="trystero">Over the internet, peer-to-peer</option>
+              </select>
+            </label>
 
-      <section id="game" class="card" hidden>
-        <div class="bar">
-          <span id="role" class="badge"></span>
-          <span>Stanza <code id="room-code"></code></span>
-          <button id="copy" class="small">Copia</button>
-          <button id="leave" class="small danger">Esci</button>
-        </div>
-        <div id="board" class="board"></div>
-        <p id="status" class="msg"></p>
-        <ul id="players" class="players"></ul>
-        <details>
-          <summary>Cosa succede (log)</summary>
-          <ol id="log" class="log"></ol>
-        </details>
-      </section>
-    </main>
+            <button id="host-btn" class="btn primary">Create room</button>
+
+            <div class="divider"><span>or join with a code</span></div>
+
+            <div class="join">
+              <input id="code" placeholder="Room code" maxlength="8" autocomplete="off" aria-label="Room code" />
+              <button id="join-btn" class="btn">Join room</button>
+            </div>
+
+            <button id="resume-btn" class="btn quiet" hidden>Rejoin your room</button>
+            <p id="lobby-msg" class="msg" role="status"></p>
+
+            <details id="turn-box" class="advanced">
+              <summary>Network options</summary>
+              <p class="note">
+                Some networks block direct connections. A TURN relay fixes that. Credentials stay on this device.
+              </p>
+              <label class="field">
+                <span class="label">TURN endpoint URL</span>
+                <input id="turn-url" placeholder="https://your-worker.workers.dev" />
+              </label>
+              <label class="field">
+                <span class="label">Or TURN servers as JSON</span>
+                <textarea
+                  id="turn-json"
+                  rows="3"
+                  spellcheck="false"
+                  placeholder='[{"urls":"turn:example.org:443?transport=tcp","username":"…","credential":"…"}]'
+                ></textarea>
+              </label>
+              <label class="check">
+                <input type="checkbox" id="force-relay" />
+                <span>Force relay, to check that your TURN setup works</span>
+              </label>
+            </details>
+          </div>
+        </section>
+
+        <section id="game" class="game" hidden>
+          <div class="gamebar">
+            <div class="roominfo">
+              <span class="label">Room</span>
+              <code id="room-code" class="roomcode"></code>
+              <button id="copy" class="btn small">Copy code</button>
+            </div>
+            <div class="chips">
+              <span id="role" class="chip"></span>
+              <span id="conn" class="chip conn" data-state="idle"></span>
+              <button id="leave" class="btn small danger">Leave</button>
+            </div>
+          </div>
+
+          <div class="stage">
+            <div class="boardwrap">
+              <div id="board" class="board" role="grid" aria-label="Game board"></div>
+              <p id="status" class="msg" role="status"></p>
+            </div>
+
+            <aside class="side">
+              <section class="block">
+                <h2>Players</h2>
+                <ul id="players" class="players"></ul>
+              </section>
+              <section class="block">
+                <h2>Connections</h2>
+                <div id="topology" class="topology" aria-hidden="true"></div>
+              </section>
+              <section class="block">
+                <h2>Activity</h2>
+                <ol id="log" class="log"></ol>
+              </section>
+            </aside>
+          </div>
+        </section>
+      </main>
+    </div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

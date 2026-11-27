@@ -48,7 +48,7 @@ export function createLogger(debug: boolean, screams?: Partial<Screams>): Logger
       const out = kind === 'error' ? console.error : console.log
       // %c is styled in browsers and silently ignored by Node.
       out(
-        `%c🦅 peerodactyl%c ${text} ${words[kind]}`,
+        `%c🦖 peerodactyl%c ${text} ${words[kind]}`,
         `color:${COLORS[kind]};font-weight:bold`,
         'color:inherit'
       )

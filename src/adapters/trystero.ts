@@ -61,7 +61,7 @@ async function loadTurn(url: string, doFetch: NonNullable<TrysteroTransportOptio
  * import { joinRoom } from 'trystero'            // Nostr (default strategy)
  * import { trysteroTransport } from 'peerodactyl'
  *
- * const transport = trysteroTransport(joinRoom, { appId: 'adventurer-studio' })
+ * const transport = trysteroTransport(joinRoom, { appId: 'my-game' })
  * const room = await host({ transport })
  * ```
  *
